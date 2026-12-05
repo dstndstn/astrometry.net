@@ -12,7 +12,31 @@ import logging
 from pylab import *
 from optparse import OptionParser
 
-from astrometry.util.removelines import hist_remove_lines
+import numpy as np
+
+# Returns a numpy array of booleans
+def hist_remove_lines(x, binwidth, binoffset, logcut):
+    bins = -binoffset + np.arange(0, max(x)+binwidth+1, binwidth)
+    (counts, thebins) = np.histogram(x, bins)
+
+    # We're ignoring empty bins.
+    occupied = np.nonzero(counts > 1)[0]
+    noccupied = len(occupied)
+    if noccupied == 0:
+        return np.array([True] * len(x))
+    k = (counts[occupied] - 1) 
+    mean = sum(k) / float(noccupied)
+    logpoisson = k*np.log(mean) - mean - np.array([sum(np.arange(kk)) for kk in k])
+    badbins = occupied[logpoisson < logcut]
+    if len(badbins) == 0:
+        return np.array([True] * len(x))
+
+    badleft = bins[badbins]
+    badright = badleft + binwidth
+
+    badpoints = sum(np.array([(x >= L)*(x < R) for (L,R) in
+                              zip(badleft, badright)]), 0)
+    return (badpoints == 0)
 from astrometry.util.fits import pyfits_writeto
 
 if __name__ == '__main__':

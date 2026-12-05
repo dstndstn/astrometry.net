@@ -58,7 +58,7 @@ ANFILES_OBJ += multiindex.o index.o indexset.o \
 ANFILES_DEPS += $(QFITS_LIB)
 
 ANUTILS_OBJ += fitsioutils.o sip_qfits.o fitstable.o fitsbin.o fitsfile.o \
-	tic.o
+	tic.o xylist-filter.o
 ANUTILS_DEPS += $(QFITS_LIB)
 endif
 
@@ -115,7 +115,8 @@ QFITS_UTILS := fits-column-merge subtable fitsgetext wcsinfo
 
 PROGS := an-fitstopnm an-pnmtofits downsample-fits \
 	fits-flip-endian hpsplit wcs-to-tan	\
-	get-healpix $(QFITS_UTILS) pad-file wcs-match wcs-pv2sip
+	get-healpix $(QFITS_UTILS) pad-file wcs-match wcs-pv2sip \
+	removelines uniformize
 
 MAIN_PROGS := wcs-resample tabsort wcs-xy2rd wcs-rd2xy fit-wcs wcs-pv2sip
 
@@ -134,7 +135,8 @@ ANUTILS_H := an-bool.h an-endian.h an-opts.h an-thread-pthreads.h \
 	starxy.h tic.h \
 	xylist.h coadd.h convolve-image.h resample.h multiindex.h scamp.h \
 	ctmf.h dimage.h image2xy.h simplexy-common.h simplexy.h \
-	tabsort.h wcs-rd2xy.h wcs-xy2rd.h wcs-pv2sip.h matchobj.h matchfile.h
+	tabsort.h wcs-rd2xy.h wcs-xy2rd.h wcs-pv2sip.h matchobj.h matchfile.h \
+	xylist-filter.h
 
 ANUTILS_H_PATH := $(addprefix $(INCLUDE_DIR)/,$(ANUTILS_H))
 
@@ -188,8 +190,7 @@ py: $(PYUTIL)
 PYTHON_INSTALL := image2pnm.py addpath.py \
 	starutil.py starutil_numpy.py \
 	shell.py __init__.py file.py run_command.py \
-	filetype.py fits.py fix_sdss_idr.py removelines.py \
-	uniformize.py \
+	filetype.py fits.py fix_sdss_idr.py \
 	usnob_catalog.py usnob_get_image.py usnob_get_region.py \
 	find_data_file.py plotshift.py plotutils.py miscutils.py multiproc.py \
 	ttime.py resample.py EXIF.py horizons.py \
@@ -197,7 +198,7 @@ PYTHON_INSTALL := image2pnm.py addpath.py \
 
 # celestial_mechanics.py (needs license)
 
-PYTHON_DRIVERS := image2pnm removelines uniformize degtohms hmstodeg \
+PYTHON_DRIVERS := image2pnm degtohms hmstodeg \
 	text2fits votabletofits merge-columns
 
 PYTHON_EXECS := $(addprefix ../bin/,$(PYTHON_DRIVERS))
