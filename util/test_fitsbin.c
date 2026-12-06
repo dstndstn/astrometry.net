@@ -6,13 +6,14 @@
 
 #include "fitsbin.h"
 #include "fitsioutils.h"
+#include "ioutils.h"
 
 #include "cutest.h"
 
 static char* get_tmpfile(int i) {
-    static char fn[256];
-    sprintf(fn, "/tmp/test-fitsbin-%i", i);
-    return fn;
+    char name[64];
+    sprintf(name, "test-fitsbin-%i", i);
+    return create_temp_file(name, NULL);
 }
 
 void test_fitsbin_1(CuTest* ct) {

@@ -5,13 +5,14 @@
 #include "rdlist.h"
 #include "fitsioutils.h"
 #include "qfits_header.h"
+#include "ioutils.h"
 
 #include "cutest.h"
 
 static char* get_tmpfile(int i) {
-    static char fn[256];
-    sprintf(fn, "/tmp/test-rdlist-%i", i);
-    return strdup(fn);
+    char name[64];
+    sprintf(name, "test-rdlist-%i", i);
+    return create_temp_file(name, NULL);
 }
 
 void test_simple(CuTest* ct) {
