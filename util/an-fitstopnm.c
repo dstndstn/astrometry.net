@@ -14,6 +14,7 @@
 
 #include "os-features.h"
 #include "an-bool.h"
+#include "an-endian.h"
 #include "anqfits.h"
 #include "permutedsort.h"
 #include "log.h"
@@ -246,20 +247,21 @@ int main(int argc, char *argv[]) {
         else
             outimg = malloc(np);
 
-        if (invert) {
-            for (i=0; i<np; i++)
-                outimg[perm[i]] = (unsigned char)(maxpix * (double)(np-1 - i) / (double)(np));
-        } else {
-            for (i=0; i<np; i++)
-                outimg[perm[i]] = (unsigned char)(maxpix * (double)i / (double)(np));
+        for (i=0; i<np; i++) {
+            double v = maxpix * (double)(invert ? (np-1 - i) : i) / (double)(np);
+            if (sixteenbit) {
+                // PGM stores 16-bit samples most significant byte first.
+                uint16_t u = (uint16_t)v;
+                v16_hton(&u);
+                memcpy(outimg + 2 * perm[i], &u, sizeof(u));
+            } else {
+                outimg[perm[i]] = (unsigned char)v;
+            }
         }
         free(perm);
 
         logverb("Writing output...\n");
         fprintf(fout, "P5 %i %i %i\n", nx, ny, maxpix);
-        if (sixteenbit)
-            for (i=0; i<np; i++)
-                outimg[i] = htons(outimg[i]);
 
         if (fwrite(outimg, sixteenbit ? 2 : 1, np, fout) != np) {
             fprintf(stderr, "Failed to write output image: %s\n", strerror(errno));
