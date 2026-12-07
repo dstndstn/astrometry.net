@@ -112,6 +112,10 @@ static void tst_xy2rd(double x, double y, double ratrue, double dectrue,
 }
 
 void test_tan1(CuTest* tc) {
+#ifndef WCSLIB_EXISTS
+    printf("\n\nWarning, WCSLIB support was not compiled in, so SIP is not compared with WCSLIB.\n\n\n");
+    return;
+#endif
     sip_t   *sip1, *sip2, *sip3, *sip4;
     anwcs_t * an1, * an2, * an3, * an4;
 
