@@ -11,6 +11,7 @@
 #include "xylist.h"
 #include "starxy.h"
 #include "resort-xylist.h"
+#include "ioutils.h"
 
 void test_sorting(CuTest* tc) {
     double flux[] = { 50, 100, 50, 100, 20, 20, 40, 40 };
@@ -20,8 +21,8 @@ void test_sorting(CuTest* tc) {
 
     int i, N;
     starxy_t* s;
-    char* infn = "/tmp/test-resort-xylist";
-    char* outfn = "/tmp/test-resort-xylist-out";
+    char* infn = create_temp_file("test-resort-xylist", NULL);
+    char* outfn = create_temp_file("test-resort-xylist-out", NULL);
     xylist_t* xy;
 
     xylist_t* xy2;

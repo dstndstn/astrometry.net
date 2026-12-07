@@ -12,6 +12,7 @@
 #include <errno.h>
 
 #include "cutest.h"
+#include "ioutils.h"
 #include "kdtree.h"
 #include "kdtree_fits_io.h"
 
@@ -131,22 +132,15 @@ void test_read_write_single_tree_unnamed(CuTest* ct) {
     int N = 1000;
     int Nleaf = 5;
     int D = 3;
-    char fn[1024];
+    char* fn;
     int rtn;
     kdtree_t* kd2;
-    int fd;
 
     data = random_points_d(N, D);
     kd = build_tree(ct, data, N, D, Nleaf, KDTT_DOUBLE, KD_BUILD_SPLIT);
     kd->name = NULL;
 
-    sprintf(fn, "/tmp/test_libkd_io_single_tree_unnamed.XXXXXX");
-    fd = mkstemp(fn);
-    if (fd == -1) {
-        fprintf(stderr, "Failed to generate a temp filename: %s\n", strerror(errno));
-        CuFail(ct, "mkstemp");
-    }
-    close(fd);
+    fn = create_temp_file("test_libkd_io_single_tree_unnamed", NULL);
     printf("Single tree unnamed: writing to file %s.\n", fn);
 
     rtn = kdtree_fits_write(kd, fn, NULL);
@@ -167,23 +161,16 @@ void test_read_write_single_tree_named(CuTest* ct) {
     int N = 1000;
     int Nleaf = 5;
     int D = 3;
-    char fn[1024];
+    char* fn;
     int rtn;
     kdtree_t* kd2;
-    int fd;
 
     data = random_points_d(N, D);
     kd = build_tree(ct, data, N, D, Nleaf, KDTT_DOUBLE,
                     KD_BUILD_SPLIT | KD_BUILD_BBOX | KD_BUILD_LINEAR_LR);
     kd->name = strdup("christmas");
 
-    sprintf(fn, "/tmp/test_libkd_io_single_tree_named.XXXXXX");
-    fd = mkstemp(fn);
-    if (fd == -1) {
-        fprintf(stderr, "Failed to generate a temp filename: %s\n", strerror(errno));
-        CuFail(ct, "mkstemp");
-    }
-    close(fd);
+    fn = create_temp_file("test_libkd_io_single_tree_named", NULL);
     printf("Single tree named: writing to file %s.\n", fn);
 
     rtn = kdtree_fits_write(kd, fn, NULL);
@@ -215,11 +202,10 @@ void test_read_write_two_trees(CuTest* ct) {
     int N = 1000;
     int Nleaf = 5;
     int D = 3;
-    char fn[1024];
+    char* fn;
     int rtn;
     kdtree_t* kd2;
     kdtree_t* kd2B;
-    int fd;
     kdtree_fits_t* io;
 
     data = random_points_d(N, D);
@@ -232,15 +218,8 @@ void test_read_write_two_trees(CuTest* ct) {
                      KD_BUILD_SPLIT | KD_BUILD_SPLITDIM | KD_BUILD_LINEAR_LR);
     kdB->name = strdup("watermelon");
 
-    sprintf(fn, "/tmp/test_libkd_io_two_trees.XXXXXX");
-    fd = mkstemp(fn);
-    if (fd == -1) {
-        fprintf(stderr, "Failed to generate a temp filename: %s\n", strerror(errno));
-        CuFail(ct, "mkstemp");
-    }
+    fn = create_temp_file("test_libkd_io_two_trees", NULL);
     printf("Two trees: writing to file %s.\n", fn);
-
-    close(fd);
 
     io = kdtree_fits_open_for_writing(fn);
     if (!io) {

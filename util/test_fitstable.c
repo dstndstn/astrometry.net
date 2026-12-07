@@ -9,13 +9,14 @@
 #include "permutedsort.h"
 #include "an-endian.h"
 #include "qfits_header.h"
+#include "ioutils.h"
 
 #include "cutest.h"
 
 static char* get_tmpfile(int i) {
-    static char fn[256];
-    sprintf(fn, "/tmp/test-fitstable-%i", i);
-    return fn;
+    char name[64];
+    sprintf(name, "test-fitstable-%i", i);
+    return create_temp_file(name, NULL);
 }
 
 static void print_hex(const void* v, int N) {
