@@ -22,6 +22,10 @@ struct walk_token2 {
 };
 
 void test_mercator_2(CuTest* tc) {
+#ifndef WCSLIB_EXISTS
+    printf("\n\nWarning, WCSLIB support was not compiled in, so Mercator projections are not tested.\n\n\n");
+    return;
+#endif
     double ra,dec;
     double ra2,dec2;
     anwcs_t* wcs = anwcs_create_mercator_2(180., 0., 128.5, 128.5,
@@ -54,6 +58,10 @@ void test_mercator_2(CuTest* tc) {
  }
  */
 void test_walk_outline(CuTest* tc) {
+#ifndef WCSLIB_EXISTS
+    printf("\n\nWarning, WCSLIB support was not compiled in, so outlines are not tested.\n\n\n");
+    return;
+#endif
     anwcs_t* plotwcs = anwcs_create_allsky_hammer_aitoff(180., 0., 400, 200);
 #if 0
     tan_t tanwcs;
@@ -133,6 +141,10 @@ void test_walk_outline(CuTest* tc) {
 }
 
 void test_discontinuity(CuTest* tc) {
+#ifndef WCSLIB_EXISTS
+    printf("\n\nWarning, WCSLIB support was not compiled in, so discontinuities are not tested.\n\n\n");
+    return;
+#endif
     double ra3,dec3,ra4,dec4;
     anbool isit;
     anwcs_t* wcs = anwcs_create_allsky_hammer_aitoff(0., 0., 400, 200);
