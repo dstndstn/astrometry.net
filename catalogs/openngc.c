@@ -19,11 +19,11 @@ struct ngc_name {
 typedef struct ngc_name ngc_name;
 
 ngc_name ngc_names[] = {
-#include "openngc-names.c"
+#include <openngc-names.c>
 };
 
 ngc_entry ngc_entries[] = {
-#include "openngc-entries.c"
+#include <openngc-entries.c>
 };
 
 static int n_names() {
