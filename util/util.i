@@ -921,7 +921,7 @@ def lanczos_shift_image(img, dx, dy, order=3, weight=None,
   D = $1->dimquads;
   $result = PyList_New(D);
   for (i = 0; i < D; i++) {
-      PyObject *o = PyInt_FromLong($3[i]);
+      PyObject *o = PyLong_FromLong($3[i]);
       PyList_SetItem($result, i, o);
   }
 }
@@ -996,11 +996,11 @@ long quadfile_addr(index_t* ind);
   int i;
   int nn;
   // convert $result to nn
-  //nn = (int)PyInt_AsLong($result);
+  //nn = (int)PyLong_AsLong($result);
   nn = result;
   $result = PyList_New(nn);
   for (i = 0; i < nn; i++) {
-      PyObject *o = PyInt_FromLong($1[i]);
+      PyObject *o = PyLong_FromLong($1[i]);
       PyList_SetItem($result, i, o);
   }
 }
@@ -1018,7 +1018,7 @@ long quadfile_addr(index_t* ind);
   N = il_size($1);
   $result = PyList_New(N);
   for (i = 0; i < N; i++) {
-      PyObject *o = PyInt_FromLong(il_get($1, i));
+      PyObject *o = PyLong_FromLong(il_get($1, i));
       PyList_SetItem($result, i, o);
   }
 }
@@ -1496,42 +1496,41 @@ def sip_t_addtoheader(self, hdr):
         hdr.add_record(dict(name=k, value=v, comment=c))
     for i in range(self.a_order + 1):
         for j in range(self.a_order + 1):
-            #if i + j < 1:
-            # drop linear (CD) terms
-            if i + j < 2:
-                continue
             if i + j > self.a_order:
                 continue
-            hdr.add_record(dict(name='A_%i_%i' % (i,j), value=self.get_a_term(i, j),
+            term = self.get_a_term(i, j)
+            if term == 0.:
+                continue
+            hdr.add_record(dict(name='A_%i_%i' % (i,j), value=term,
                                 comment='SIP polynomial term'))
     for i in range(self.b_order + 1):
         for j in range(self.b_order + 1):
-            #if i + j < 1:
-            # drop linear (CD) terms
-            if i + j < 2:
-                continue
             if i + j > self.b_order:
                 continue
-            hdr.add_record(dict(name='B_%i_%i' % (i,j), value=self.get_b_term(i, j),
+            term = self.get_b_term(i, j)
+            if term == 0.:
+                continue
+            hdr.add_record(dict(name='B_%i_%i' % (i,j), value=term,
                                 comment='SIP polynomial term'))
     for i in range(self.ap_order + 1):
         for j in range(self.ap_order + 1):
-            if i + j < 1:
-                continue
             if i + j > self.ap_order:
                 continue
-            hdr.add_record(dict(name='AP_%i_%i' % (i,j), value=self.get_ap_term(i, j),
+            term = self.get_ap_term(i, j)
+            if term == 0.:
+                continue
+            hdr.add_record(dict(name='AP_%i_%i' % (i,j), value=term,
                                 comment='SIP polynomial term'))
     for i in range(self.bp_order + 1):
         for j in range(self.bp_order + 1):
-            if i + j < 1:
-                continue
             if i + j > self.bp_order:
                 continue
-            hdr.add_record(dict(name='BP_%i_%i' % (i,j), value=self.get_bp_term(i, j),
+            term = self.get_bp_term(i, j)
+            if term == 0.:
+                continue
+            hdr.add_record(dict(name='BP_%i_%i' % (i,j), value=term,
                                 comment='SIP polynomial term'))
 sip_t.add_to_header = sip_t_addtoheader
-
 
 # def sip_t_get_subimage(self, x0, y0, w, h):
 #     wcs2 = sip_t(self)
@@ -2296,7 +2295,7 @@ static PyObject* anwcs_xy2rd_wrapper(const anwcs_t* wcs,
             d = *(double*)PyArray_DATA((PyArrayObject*)py);
             py = PyFloat_FromDouble(d);
             i = *(int*)PyArray_DATA((PyArrayObject*)pok);
-            pok = PyInt_FromLong(i);
+            pok = PyLong_FromLong(i);
             ret = Py_BuildValue("(NNN)", pok, px, py);
         } else {
             // Grab the results -- note "4,2,3" order -- ok,x,y

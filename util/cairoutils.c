@@ -24,6 +24,7 @@
 #include "ioutils.h"
 #include "cairoutils.h"
 #include "errors.h"
+#include "pnmio.h"
 
 enum imgformat {
     PPM,
@@ -711,9 +712,88 @@ unsigned char* cairoutils_read_ppm_stream(FILE* fin, int* pW, int* pH) {
     return img;
 }
 #else
+static int cairoutils_read_pnm_sample(FILE* fin, int ascii, int bytes,
+                                      unsigned int* value) {
+    if (ascii) {
+        int v;
+        if (fscanf(fin, "%i", &v) != 1)
+            return -1;
+        *value = (v < 0) ? 0U : (unsigned int)v;
+        return 0;
+    }
+    if (bytes == 1) {
+        int c = fgetc(fin);
+        if (c == EOF)
+            return -1;
+        *value = (unsigned char)c;
+        return 0;
+    } else {
+        int c0 = fgetc(fin);
+        int c1 = fgetc(fin);
+        if (c0 == EOF || c1 == EOF)
+            return -1;
+        *value = ((unsigned int)c0 << 8) | (unsigned int)c1;
+        return 0;
+    }
+}
+
 unsigned char* cairoutils_read_ppm_stream(FILE* fin, int* pW, int* pH) {
-    ERROR("Netpbm is not available; can't read PPM images");
-    return NULL;
+    pnm_header_t hdr;
+    int ascii, depth, bytes;
+    int x, y;
+    unsigned char* img;
+
+    if (pnm_read_header(fin, &hdr)) {
+        ERROR("Failed to read PNM header");
+        return NULL;
+    }
+    if (hdr.type == 1 || hdr.type == 4) {
+        ERROR("Netpbm is not available; can't read PBM images");
+        return NULL;
+    }
+    ascii = !pnm_type_binary(hdr.type);
+    depth = pnm_type_depth(hdr.type);
+    bytes = pnm_maxval_bytes(hdr.maxval);
+
+    if (pW) *pW = hdr.width;
+    if (pH) *pH = hdr.height;
+
+    img = malloc(4 * (size_t)hdr.width * (size_t)hdr.height);
+    if (!img) {
+        ERROR("Failed to allocate image buffer");
+        return NULL;
+    }
+
+    for (y = 0; y < hdr.height; y++) {
+        for (x = 0; x < hdr.width; x++) {
+            unsigned int samples[3];
+            unsigned char rgb[3];
+            int j;
+            for (j = 0; j < depth; j++) {
+                if (cairoutils_read_pnm_sample(fin, ascii, bytes, &samples[j])) {
+                    ERROR("Failed to read PNM image data");
+                    free(img);
+                    return NULL;
+                }
+                if (samples[j] > (unsigned int)hdr.maxval)
+                    samples[j] = (unsigned int)hdr.maxval;
+            }
+            if (depth == 1) {
+                samples[1] = samples[0];
+                samples[2] = samples[0];
+            }
+            for (j = 0; j < 3; j++) {
+                unsigned int v = samples[j];
+                rgb[j] = (unsigned char)((v * 255U + (unsigned int)hdr.maxval / 2U) /
+                                         (unsigned int)hdr.maxval);
+            }
+            img[4 * (y * hdr.width + x) + 0] = rgb[0];
+            img[4 * (y * hdr.width + x) + 1] = rgb[1];
+            img[4 * (y * hdr.width + x) + 2] = rgb[2];
+            img[4 * (y * hdr.width + x) + 3] = 255;
+        }
+    }
+    return img;
 }
 #endif
 
