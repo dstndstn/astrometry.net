@@ -58,7 +58,7 @@ ANFILES_OBJ += multiindex.o index.o indexset.o \
 ANFILES_DEPS += $(QFITS_LIB)
 
 ANUTILS_OBJ += fitsioutils.o sip_qfits.o fitstable.o fitsbin.o fitsfile.o \
-	tic.o xylist-filter.o
+	tic.o xylist-filter.o pnmio.o
 ANUTILS_DEPS += $(QFITS_LIB)
 endif
 

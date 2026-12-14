@@ -60,6 +60,8 @@ string(REPLACE "\"" "" GIT_VERSION ${GIT_VERSION})
 add_definitions(-DAN_GIT_REVISION=\"${GIT_VERSION}\")
 
 add_definitions(-DAN_GIT_URL="https://github.com/dstndstn/astrometry.net")
+# Match the feature-test macros used by util/makefile.common.
+add_definitions(-D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE)
 
 # Discover dependencies through CMake's find mechanisms so a cross-compilation
 # toolchain (for example Buildroot) can redirect the searches to its sysroot
@@ -129,6 +131,16 @@ include_directories(
     ${CFITSIO_INCLUDE_DIR}
     ${GSL_INCLUDE_DIRS}
     ${BZIP2_INCLUDE_DIR}
+    ${CAIRO_INCLUDE_DIR}
+    ${NETPBM_INCLUDE_DIR}
+    include
+    include/astrometry
+    util
+    catalogs
+    solver
+    plot
+    libkd
+    qfits-an
 )
 
 add_executable(solve-field solver/solve-field.c
@@ -300,6 +312,8 @@ set(UTILS_SRC util/sip-utils.c
               util/matchobj.c
               util/fitsioutils.c
               util/sip_qfits.c
+              util/xylist-filter.c
+              util/pnmio.c
               util/fitstable.c
               util/fitsbin.c
               util/fitsfile.c
@@ -334,6 +348,7 @@ if (ASTROMETRY_HAVE_NETPBM)
     target_include_directories(cairoutils PRIVATE ${NETPBM_INCLUDE_DIR})
 endif()
 target_link_libraries(cairoutils PUBLIC
+    anutils
     AstrometryNet::Cairo
     PNG::PNG
     JPEG::JPEG
@@ -379,32 +394,172 @@ set(DT_SRC libkd/dualtree.c
 add_library(kd STATIC ${KD_SRC} ${KD_FITS_SRC} ${KD_INTERNALS_SRC} ${DT_SRC})
 target_include_directories(kd PUBLIC include include/astrometry)
 
-target_link_libraries(solve-field
-                      catalogs
-                      astrometry
-                      anfiles
-                      anutils
-                      anbase
-                      qfits
-                      BZip2::BZip2
-                      ZLIB::ZLIB
-                      JPEG::JPEG
-                      ${CFITSIO_LIBRARY}
-                      ${GSL_LIBRARIES}
-                      ${BLAS_LIBRARY}
-                      m)
+# Ordered internal library list, matching the upstream Makefile link order.
+set(ASTROMETRY_CORE_LIBS
+    astrometry
+    catalogs
+    anfiles
+    kd
+    anutils
+    anbase
+    qfits
+)
+set(ASTROMETRY_EXTERNAL_LIBS
+    BZip2::BZip2
+    ZLIB::ZLIB
+    JPEG::JPEG
+    PNG::PNG
+    ${CFITSIO_LIBRARY}
+    ${NETPBM_LIBRARY}
+    ${GSL_LIBRARIES}
+    ${BLAS_LIBRARY}
+    m
+)
+
+function(astrometry_add_executable target)
+    add_executable(${target} ${ARGN})
+    target_link_libraries(${target} PRIVATE
+        ${ASTROMETRY_CORE_LIBS}
+        ${ASTROMETRY_EXTERNAL_LIBS})
+    set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS ${target})
+endfunction()
+
+function(astrometry_add_plot_executable target)
+    add_executable(${target} ${ARGN})
+    target_link_libraries(${target} PRIVATE
+        cairoutils
+        ${ASTROMETRY_CORE_LIBS}
+        ${ASTROMETRY_EXTERNAL_LIBS})
+    set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS ${target})
+endfunction()
+
+# ---------------------------------------------------------------------------
+# Utility programs (upstream util/Makefile: PROGS + MAIN_PROGS)
+# ---------------------------------------------------------------------------
+foreach(tool
+        an-fitstopnm an-pnmtofits downsample-fits fits-flip-endian
+        hpsplit wcs-to-tan get-healpix fits-column-merge subtable
+        fitsgetext wcsinfo pad-file wcs-match removelines uniformize)
+    astrometry_add_executable(${tool} util/${tool}.c)
+endforeach()
+
+foreach(tool
+        wcs-resample tabsort wcs-xy2rd wcs-rd2xy fit-wcs wcs-pv2sip)
+    astrometry_add_executable(${tool} util/${tool}-main.c)
+endforeach()
+
+# C replacements for the Python image2pnm driver and the netpbm helper tools
+# that solve-field/augment-xylist invoke at runtime.
+astrometry_add_executable(pnmfile util/pnmfile.c)
+astrometry_add_executable(ppmtopgm util/ppmtopgm.c)
+astrometry_add_executable(pbmtopgm util/pbmtopgm.c)
+astrometry_add_executable(pnmscale util/pnmscale.c)
+astrometry_add_plot_executable(jpegtopnm util/jpegtopnm.c)
+astrometry_add_plot_executable(pnmtopng util/pnmtopng.c)
+astrometry_add_plot_executable(image2pnm util/image2pnm.c)
+
+# ---------------------------------------------------------------------------
+# Catalog programs (upstream catalogs/Makefile)
+# ---------------------------------------------------------------------------
+foreach(tool
+        build-hd-tree tycho2tofits usnobtofits nomadtofits
+        2masstofits ucac5tofits ucac3tofits ucac4tofits)
+    astrometry_add_executable(${tool} catalogs/${tool}.c)
+endforeach()
+
+# ---------------------------------------------------------------------------
+# libkd helper programs (upstream libkd/Makefile)
+# ---------------------------------------------------------------------------
+foreach(tool checktree fix-bb demo)
+    astrometry_add_executable(${tool} libkd/${tool}.c)
+endforeach()
+
+# ---------------------------------------------------------------------------
+# Solver programs (upstream solver/Makefile)
+# ---------------------------------------------------------------------------
+foreach(tool
+        wcs-grab get-wcs query-starkd
+        certifiable printsolved mergesolved subwcs
+        index-to-table setsolved index-info control-program
+        tablist modhead tabmerge liststruc listhead imarith imstat
+        fitscopy imcopy
+        quadidx quadsperstar startree2rdls diffractionFlag_check hpgrid)
+    astrometry_add_executable(${tool} solver/${tool}.c)
+endforeach()
+
+foreach(tool
+        new-wcs fits-guess-scale startree hpquads codetree
+        unpermute-quads unpermute-stars merge-index
+        uniformize-catalog resort-xylist)
+    astrometry_add_executable(${tool} solver/${tool}-main.c)
+endforeach()
+
+astrometry_add_executable(image2xy
+    solver/image2xy-main.c
+    solver/image2xy-files.c)
+astrometry_add_executable(augment-xylist
+    solver/augment-xylist-main.c
+    solver/augment-xylist.c
+    solver/image2xy-files.c)
+astrometry_add_executable(build-astrometry-index solver/build-index-main.c)
+astrometry_add_executable(allquads solver/allquads-main.c solver/allquads.c)
+
+astrometry_add_executable(fitsverify
+    solver/ftverify.c
+    solver/fvrf_data.c
+    solver/fvrf_file.c
+    solver/fvrf_head.c
+    solver/fvrf_key.c
+    solver/fvrf_misc.c)
+target_compile_definitions(fitsverify PRIVATE STANDALONE)
+target_compile_options(fitsverify PRIVATE -trigraphs)
+
+# Plot support library and plotting programs (upstream plot/Makefile).
+set(PLOTSTUFF_SRCS
+    plot/plotstuff.c
+    plot/plotfill.c
+    plot/plotxy.c
+    plot/plotimage.c
+    plot/plotannotations.c
+    plot/plotgrid.c
+    plot/plotoutline.c
+    plot/plotindex.c
+    plot/plotradec.c
+    plot/plothealpix.c
+    plot/plotmatch.c)
+add_library(plotstuff_lib STATIC ${PLOTSTUFF_SRCS})
+target_link_libraries(plotstuff_lib PUBLIC
+    cairoutils
+    ${ASTROMETRY_CORE_LIBS}
+    ${ASTROMETRY_EXTERNAL_LIBS})
+
+astrometry_add_plot_executable(plotquad plot/plotquad.c)
+add_executable(plotxy plot/plotxy-main.c)
+target_link_libraries(plotxy PRIVATE plotstuff_lib)
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS plotxy)
+add_executable(plotstuff plot/plotstuff-main.c)
+target_link_libraries(plotstuff PRIVATE plotstuff_lib)
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS plotstuff)
+
+# Extra solver programs that also use the plotting helpers.
+add_executable(tweak solver/tweak-main.c)
+target_link_libraries(tweak PRIVATE plotstuff_lib ${ASTROMETRY_CORE_LIBS} ${ASTROMETRY_EXTERNAL_LIBS})
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS tweak)
+add_executable(whynot solver/whynot.c)
+target_link_libraries(whynot PRIVATE plotstuff_lib ${ASTROMETRY_CORE_LIBS} ${ASTROMETRY_EXTERNAL_LIBS})
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS whynot)
+astrometry_add_plot_executable(demo_dsmooth solver/demo_dsmooth.c)
+
+target_link_libraries(solve-field PRIVATE
+    ${ASTROMETRY_CORE_LIBS}
+    ${ASTROMETRY_EXTERNAL_LIBS})
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS solve-field)
 
 add_executable(astrometry-engine solver/engine-main.c)
-target_link_libraries(astrometry-engine
-                      astrometry
-                      anfiles
-                      anutils
-                      anbase
-                      qfits
-                      kd
-                      ${GSL_LIBRARIES}
-                      ${BLAS_LIBRARY}
-                      m)
+target_link_libraries(astrometry-engine PRIVATE
+    ${ASTROMETRY_CORE_LIBS}
+    ${ASTROMETRY_EXTERNAL_LIBS})
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS astrometry-engine)
 target_include_directories(astrometry-engine PUBLIC include include/astrometry util)
 
 # plot-constellations uses the same C libraries as the Makefile build:
@@ -418,22 +573,13 @@ target_include_directories(plot-constellations PRIVATE
     util
     plot
 )
-target_link_libraries(plot-constellations
-                      cairoutils
-                      catalogs
-                      anfiles
-                      kd
-                      anutils
-                      anbase
-                      qfits
-                      BZip2::BZip2
-                      ZLIB::ZLIB
-                      JPEG::JPEG
-                      PNG::PNG
-                      ${CFITSIO_LIBRARY}
-                      ${GSL_LIBRARIES}
-                      ${BLAS_LIBRARY}
-                      m)
+target_link_libraries(plot-constellations PRIVATE
+    cairoutils
+    ${ASTROMETRY_CORE_LIBS}
+    ${ASTROMETRY_EXTERNAL_LIBS})
+set_property(GLOBAL APPEND PROPERTY ASTROMETRY_BIN_TARGETS plot-constellations)
 
-install(TARGETS solve-field astrometry-engine plot-constellations
+get_property(ASTROMETRY_BIN_TARGETS GLOBAL PROPERTY ASTROMETRY_BIN_TARGETS)
+list(REMOVE_DUPLICATES ASTROMETRY_BIN_TARGETS)
+install(TARGETS ${ASTROMETRY_BIN_TARGETS}
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
